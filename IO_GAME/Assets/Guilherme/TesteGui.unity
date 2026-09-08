@@ -1972,27 +1972,6 @@ RectTransform:
   m_AnchoredPosition: {x: 651.5, y: 442}
   m_SizeDelta: {x: -436.08777, y: 173.41199}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!1 &320295610 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 2721152711278957325, guid: 510db57308f62904a90e2fd4de884ffe, type: 3}
-  m_PrefabInstance: {fileID: 1455414347}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &320295611
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 320295610}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9b2f0f828aae4414991226687a4ae558, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PulseAnimation
-  pulseScale: 1.15
-  duration: 0.6
-  easeType: 4
-  disappearDuration: 0.3
 --- !u!1 &327170292
 GameObject:
   m_ObjectHideFlags: 0
@@ -834305,10 +834284,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 2721152711278957325, guid: 510db57308f62904a90e2fd4de884ffe, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 320295611}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 510db57308f62904a90e2fd4de884ffe, type: 3}
 --- !u!1 &1465216714
 GameObject:

@@ -3,7 +3,7 @@ using DG.Tweening;
 
 public class AppearAnimation : MonoBehaviour
 {
-    [Header("Configurações")]
+    [Header("Configuraï¿½ï¿½es")]
     [SerializeField] private float duration = 0.4f;
     [SerializeField] private Ease easeType = Ease.OutBack;
 
@@ -13,7 +13,7 @@ public class AppearAnimation : MonoBehaviour
 
     private void Awake()
     {
-        // Guarda a escala original (a que você configurou no Inspector)
+        // Guarda a escala original (a que vocï¿½ configurou no Inspector)
         originalScale = transform.localScale;
 
         // Tenta pegar componentes de fade, se existirem
@@ -26,7 +26,7 @@ public class AppearAnimation : MonoBehaviour
         // Mata qualquer tween anterior nesse transform (evita conflito)
         transform.DOKill();
 
-        // Começa em zero e cresce até o tamanho original
+        // Comeï¿½a em zero e cresce atï¿½ o tamanho original
         transform.localScale = Vector3.zero;
         transform.DOScale(originalScale, duration).SetEase(easeType);
 

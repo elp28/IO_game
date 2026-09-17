@@ -44,6 +44,9 @@ public class GenericEnemy : MonoBehaviour
     [SerializeField] private float flashDuration = 0.12f;
     [SerializeField] private float knockbackForce = 4f;
 
+    [Header("Efeitos de Morte")]
+    [SerializeField] private AudioClip deathSound;
+    [SerializeField] private float deathAnimDuration = 0.4f;
     // ─────────────────────────────────────────────
     // ÁREA
     // ─────────────────────────────────────────────
@@ -66,8 +69,18 @@ public class GenericEnemy : MonoBehaviour
     }
 
     public void OnPlayerEnteredArea()
-    {
+    {   
         _playerInArea = true;
+
+    // Garante que o player seja encontrado
+        if (player == null)
+        player = FindObjectOfType<PlayerMove>();
+
+        if (player != null)
+        {
+            feltPlayer = true;
+            currentState = State.chase;
+        }
     }
 
     public virtual void OnPlayerExitedArea()
@@ -76,6 +89,21 @@ public class GenericEnemy : MonoBehaviour
         feltPlayer = false;
         currentState = State.patrol;
         haveAPoint = false;
+    }
+
+    /// <summary>
+    /// Reavalia manualmente se o player já está na área/perto do inimigo.
+    /// Usado pelo EnemyCuller ao reativar o inimigo (OnBecameVisible),
+    /// já que enquanto o script estava "dormindo" ele pode ter perdido
+    /// o evento de OnTriggerEnter2D do player.
+    /// </summary>
+    public virtual void RecheckPlayerProximity()
+    {
+        if (_playerInArea && player != null)
+        {
+            feltPlayer = true;
+            currentState = State.chase;
+        }
     }
 
     // ─────────────────────────────────────────────
@@ -156,6 +184,36 @@ public class GenericEnemy : MonoBehaviour
         if (_area != null)
             _area.OnEnemyDied(this);
 
+        // Spawna os drops imediatamente (não precisa esperar a animação)
+        SpawnDrops();
+
+        // Desliga a lógica do inimigo pra ele não continuar perseguindo/atacando enquanto morre
+        if (agent != null) agent.enabled = false;
+        if (fisCollider != null) fisCollider.enabled = false;
+        if (areaCollider != null) areaCollider.enabled = false;
+
+        StopAllCoroutines();
+
+        // Toca o som de morte (funciona mesmo depois do objeto ser destruído)
+        if (deathSound != null)
+            AudioSource.PlayClipAtPoint(deathSound, transform.position);
+
+        // Animação de morte: encolhe e faz fade, depois destrói
+        transform.DOKill();
+
+        Sequence deathSequence = DOTween.Sequence();
+        deathSequence.Join(transform.DOScale(Vector3.zero, deathAnimDuration).SetEase(Ease.InBack));
+
+        if (spriteRenderer != null)
+        {
+            deathSequence.Join(spriteRenderer.DOFade(0f, deathAnimDuration));
+        }
+
+        deathSequence.OnComplete(() => Destroy(gameObject));
+    }
+
+    private void SpawnDrops()
+    {
         if (type == TypeDrop.fix)
         {
             foreach (TrashDrop drop in listTrashDrops)
@@ -190,8 +248,6 @@ public class GenericEnemy : MonoBehaviour
                 }
             }
         }
-
-        Destroy(gameObject);
     }
 
     // ─────────────────────────────────────────────
@@ -231,16 +287,31 @@ public class GenericEnemy : MonoBehaviour
     // ESTADOS
     // ─────────────────────────────────────────────
 
-    protected virtual void Chase()
+   protected virtual void Chase()
     {
-        if (agent != null && !agent.enabled) agent.enabled = true;
-        if (player == null) return;
+        if (player == null)
+        {
+            player = FindObjectOfType<PlayerMove>();
+
+            if (player == null)
+            return;
+        }
+
+        if (agent == null)
+            return;
+
+        if (!agent.enabled)
+            agent.enabled = true;
+
+        if (!agent.isOnNavMesh)
+            return;
 
         Vector3 destination = player.transform.position;
 
         if (_area != null && !_area.ContainsPoint(destination))
             destination = _area.ClampToBounds(destination);
 
+        agent.isStopped = false;
         agent.SetDestination(destination);
     }
 

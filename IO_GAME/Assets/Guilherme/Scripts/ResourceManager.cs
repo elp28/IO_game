@@ -1,6 +1,6 @@
-using UnityEngine;
+using System;
 using System.Collections.Generic;
-using System.Collections;
+using UnityEngine;
 
 public class ResourceManager : MonoBehaviour
 {
@@ -14,27 +14,41 @@ public class ResourceManager : MonoBehaviour
     [Header("HudManager")]
     [SerializeField] HUDManager hudManager;
 
+    /// <summary>Disparado sempre que algum recurso muda (entrega ou compra).</summary>
+    public event Action ResourcesChanged;
 
     void Awake()
     {
-        if (instance == null) instance = this;
+        if (instance == null || instance == this) instance = this;
+    }
+
+    void OnDestroy()
+    {
+        if (instance == this) instance = null;
     }
 
     void Start()
     {
-        hudManager.UpdateResources(totalGlass, totalPlastic, totalMetal);
+        Notify();
     }
-
 
     public void ConvertTrashToResource(int glass, int plastic, int metal)
     {
         totalGlass   += glass;
         totalPlastic += plastic;
         totalMetal   += metal;
+        Notify();
+    }
 
-        Debug.Log($"[BASE] Processamento concluído! Vidro: {totalGlass} | Plástico: {totalPlastic} | Metal: {totalMetal}");
-
-        hudManager.UpdateResources(totalGlass, totalPlastic, totalMetal);
+    public void Add(ResourceType type, int amount)
+    {
+        switch (type)
+        {
+            case ResourceType.Glass:   totalGlass   += amount; break;
+            case ResourceType.Plastic: totalPlastic += amount; break;
+            case ResourceType.Metal:   totalMetal   += amount; break;
+        }
+        Notify();
     }
 
     public int GetAmount(ResourceType type)
@@ -50,6 +64,7 @@ public class ResourceManager : MonoBehaviour
 
     public bool CanAfford(List<ResourceCost> costs)
     {
+        if (costs == null) return true;
         foreach (var cost in costs)
         {
             if (GetAmount(cost.resourceType) < cost.amount)
@@ -60,18 +75,22 @@ public class ResourceManager : MonoBehaviour
 
     public void Spend(List<ResourceCost> costs)
     {
+        if (costs == null) return;
         foreach (var cost in costs)
         {
             switch (cost.resourceType)
             {
-                case ResourceType.Glass:   totalGlass   -= cost.amount; break;
-                case ResourceType.Plastic: totalPlastic -= cost.amount; break;
-                case ResourceType.Metal:   totalMetal   -= cost.amount; break;
+                case ResourceType.Glass:   totalGlass   = Mathf.Max(0, totalGlass   - cost.amount); break;
+                case ResourceType.Plastic: totalPlastic = Mathf.Max(0, totalPlastic - cost.amount); break;
+                case ResourceType.Metal:   totalMetal   = Mathf.Max(0, totalMetal   - cost.amount); break;
             }
         }
+        Notify();
+    }
 
-        Debug.Log($"[LOJA] Compra deduzida. Vidro: {totalGlass} | Plástico: {totalPlastic} | Metal: {totalMetal}");
-
-        hudManager.UpdateResources(totalGlass, totalPlastic, totalMetal);
+    private void Notify()
+    {
+        if (hudManager != null) hudManager.UpdateResources(totalGlass, totalPlastic, totalMetal);
+        ResourcesChanged?.Invoke();
     }
 }

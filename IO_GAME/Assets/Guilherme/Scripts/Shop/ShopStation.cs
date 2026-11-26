@@ -4,7 +4,8 @@ using UnityEngine;
 /// <summary>
 /// Coloque este componente em cada estação da cena.
 /// Cada estação guarda suas próprias ofertas independentemente.
-/// Ofertas são regeneradas apenas após uma compra.
+/// Ofertas são regeneradas após uma compra (ou se ficaram desatualizadas
+/// por uma compra feita em outra estação).
 /// </summary>
 public class ShopStation : MonoBehaviour
 {
@@ -15,20 +16,16 @@ public class ShopStation : MonoBehaviour
     private bool _needsRegeneration = true;
 
     /// <summary>
-    /// Retorna as ofertas desta estação.
-    /// Gera novas apenas se necessário.
+    /// Retorna as ofertas desta estação. Gera novas apenas se necessário.
     /// </summary>
     public List<ShopOffer> GetOffers()
     {
-        if (_needsRegeneration || _offers == null)
+        if (ShopManager.instance == null) return new List<ShopOffer>();
+
+        if (_needsRegeneration || _offers == null || IsStale())
         {
             _offers = ShopManager.instance.GenerateOffers();
             _needsRegeneration = false;
-            Debug.Log($"[{gameObject.name}] Novas ofertas geradas.");
-        }
-        else
-        {
-            Debug.Log($"[{gameObject.name}] Reutilizando ofertas anteriores.");
         }
 
         return _offers;
@@ -40,5 +37,14 @@ public class ShopStation : MonoBehaviour
     public void OnPurchaseCompleted()
     {
         _needsRegeneration = true;
+    }
+
+    private bool IsStale()
+    {
+        if (PlayerUpgradeManager.instance == null) return false;
+        foreach (var offer in _offers)
+            if (offer == null || PlayerUpgradeManager.instance.GetLevel(offer.Upgrade) != offer.CurrentLevel)
+                return true;
+        return false;
     }
 }

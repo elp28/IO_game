@@ -15,7 +15,6 @@ public class CostLineUI : MonoBehaviour
 
     public void Setup(ResourceType type, int amount)
     {
-        Debug.Log($"[CostLine] Setup chamado — tipo: {type} | amount: {amount} | resourceIcon: {resourceIcon} | amountText: {amountText}");
 
         if (amountText != null) amountText.text = amount.ToString();
         if (resourceIcon != null) resourceIcon.sprite = GetIcon(type);

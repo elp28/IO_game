@@ -2,11 +2,11 @@ using UnityEngine;
 
 public class Bubble : MonoBehaviour
 {
-    [SerializeField] private float lifeTime = 2f; // Ajuste para o tempo da sua animação
+    [SerializeField] private float lifeTime = 2f; // Ajuste para o tempo da sua animaÃ§Ã£o
 
     void Start()
     {
-        // Destrói a bolha após o tempo de vida definido
+        // DestrÃ³i a bolha apÃ³s o tempo de vida definido
         Destroy(gameObject, lifeTime);
     }
 }

@@ -2,12 +2,12 @@ using UnityEngine;
 
 public class Foreground : MonoBehaviour
 {
-    [Header("Configurações de Parallax")]
+    [Header("ConfiguraÃ§Ãµes de Parallax")]
     public Transform cameraTransform;
     [Range(-1f, 1f)]
     public float parallaxFactor = 0.2f;
 
-    [Header("Configurações de Visibilidade")]
+    [Header("ConfiguraÃ§Ãµes de Visibilidade")]
     public Transform player;
     public float detectionRadius = 2.0f;
     public float minAlpha = 0.3f;
@@ -36,7 +36,7 @@ public class Foreground : MonoBehaviour
 
     void HandleAlphaFade()
     {
-        // Distância direto do player ao objeto
+        // DistÃ¢ncia direto do player ao objeto
         float distance = Vector2.Distance(player.position, transform.position);
         float targetAlpha = (distance < detectionRadius) ? minAlpha : 1.0f;
 

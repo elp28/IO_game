@@ -1,6 +1,5 @@
 using UnityEngine;
 using DG.Tweening;
-using System.Collections;
 
 public class TrashItemGeneric : MonoBehaviour
 {
@@ -25,12 +24,20 @@ public class TrashItemGeneric : MonoBehaviour
     private float randomFrequencie;
     private float randomState;
     private Vector3 inicialPosition;
+    private Vector3 originalScale;
 
     [Header("Coleta")]
     [SerializeField] float suctionSpeed = 10f;
+    [Tooltip("Aceleração da sucção — o item 'acelera' em direção ao jogador.")]
+    [SerializeField] float suctionAcceleration = 30f;
     private bool isBeingCollected = false;
+    private bool isFinished = false;
     private Transform targetPlayer;
-    private PlayerCollect bagReference;
+    private float _currentSuction;
+    private float _pickupPitch = 1f;
+
+    /// <summary>Ainda está solto no mundo e pode ser pego.</summary>
+    public bool CanBeCollected => !isBeingCollected && !isFinished && !_isGoingToStation;
 
     // ─────────────────────────────────────────────
     // ENTREGA NA ESTAÇÃO
@@ -42,22 +49,26 @@ public class TrashItemGeneric : MonoBehaviour
 
     void Start()
     {
-        Vector3 originalScale = transform.localScale;
+        originalScale = transform.localScale;
 
         randomAmplitude  = Random.Range(minAmplitude, maxAmplitude);
         randomFrequencie = Random.Range(minFrequencie, maxFrequencie);
         randomState      = Random.Range(0f, Mathf.PI * 2f);
 
+        // Espalha um pouco ao nascer, pra não empilhar tudo no mesmo ponto
+        Vector3 landing = transform.position + (Vector3)(Random.insideUnitCircle * 0.35f);
+
         transform.localScale = Vector3.zero;
-        transform.DOScale(originalScale, jumpTime).SetEase(Ease.OutBack);
-        transform.DOJump(transform.position, jumpForce, 1, jumpTime)
+        transform.DOScale(originalScale, jumpTime).SetEase(Ease.OutBack).SetLink(gameObject);
+        transform.DOJump(landing, jumpForce, 1, jumpTime)
             .SetEase(Ease.OutQuad)
+            .SetLink(gameObject)
             .OnComplete(() => { inicialPosition = transform.position; isSpawning = false; });
     }
 
     void Update()
     {
-        if (isSpawning) return;
+        if (isFinished) return;
 
         if (_isGoingToStation)
         {
@@ -76,18 +87,25 @@ public class TrashItemGeneric : MonoBehaviour
 
         if (isBeingCollected)
         {
-            if (targetPlayer != null)
+            if (targetPlayer == null)
             {
-                transform.position = Vector3.MoveTowards(
-                    transform.position,
-                    targetPlayer.position,
-                    suctionSpeed * Time.deltaTime);
-
-                if (Vector3.Distance(transform.position, targetPlayer.position) < 0.1f)
-                    FinishCollection();
+                FinishCollection();
+                return;
             }
+
+            // Sucção com aceleração (começa devagar, termina rápido)
+            _currentSuction = Mathf.Min(_currentSuction + suctionAcceleration * Time.deltaTime, suctionSpeed * 2.2f);
+            transform.position = Vector3.MoveTowards(
+                transform.position,
+                targetPlayer.position,
+                _currentSuction * Time.deltaTime);
+
+            if (Vector3.Distance(transform.position, targetPlayer.position) < 0.2f)
+                FinishCollection();
             return;
         }
+
+        if (isSpawning) return;
 
         float newY;
         if (movementCurve != null && movementCurve.length > 0)
@@ -103,12 +121,22 @@ public class TrashItemGeneric : MonoBehaviour
         transform.position = inicialPosition + new Vector3(0, newY, 0);
     }
 
-    public void GoToPlayer(Transform playerTransform, PlayerCollect bag)
+    public void GoToPlayer(Transform playerTransform, PlayerCollect bag, float pickupPitch = 1f)
     {
-        if (isBeingCollected) return;
-        targetPlayer   = playerTransform;
-        bagReference   = bag;
+        if (!CanBeCollected) return;
+
+        targetPlayer     = playerTransform;
         isBeingCollected = true;
+        _pickupPitch     = pickupPitch;
+        _currentSuction  = suctionSpeed * 0.35f;
+
+        // Interrompe o "pulo" de spawn se ainda estiver rolando
+        transform.DOKill();
+        transform.localScale = originalScale == Vector3.zero ? Vector3.one : originalScale;
+        isSpawning = false;
+
+        // Pequena "puxadinha" antes de ir
+        transform.DOPunchScale(transform.localScale * 0.35f, 0.2f, 6).SetLink(gameObject);
     }
 
     /// <summary>
@@ -116,27 +144,45 @@ public class TrashItemGeneric : MonoBehaviour
     /// </summary>
     public void GoToStation(Transform stationTransform, System.Action onDelivered)
     {
-        if (_isGoingToStation) return;
+        if (_isGoingToStation || isFinished) return;
 
         isBeingCollected = false;
         _stationTarget  = stationTransform;
         _onDelivered    = onDelivered;
         _isGoingToStation = true;
 
-        // Para o bobbing
         inicialPosition = transform.position;
     }
 
     private void FinishCollection()
     {
-        transform.DOScale(Vector3.zero, 0.1f).OnComplete(() => Destroy(gameObject));
+        if (isFinished) return;
+        isFinished = true;
         isBeingCollected = false;
+
+        Vector3 p = transform.position;
+        Color c = UITheme.ForTrash(typeItem);
+        FX.Burst(p, c, 5, 2.5f, 0.14f, 0.3f);
+        Sfx.Play(SfxType.Pickup, 0.75f, _pickupPitch);
+        FloatingText.Spawn(p + Vector3.up * 0.35f, "+1", c, 3f, 0.6f, 0.6f);
+
+        transform.DOKill();
+        transform.DOScale(Vector3.zero, 0.1f).SetLink(gameObject).OnComplete(() => Destroy(gameObject));
     }
 
     private void FinishDelivery()
     {
+        if (isFinished) return;
+        isFinished = true;
         _isGoingToStation = false;
         _onDelivered?.Invoke();
-        transform.DOScale(Vector3.zero, 0.1f).OnComplete(() => Destroy(gameObject));
+
+        transform.DOKill();
+        transform.DOScale(Vector3.zero, 0.1f).SetLink(gameObject).OnComplete(() => Destroy(gameObject));
+    }
+
+    void OnDestroy()
+    {
+        transform.DOKill();
     }
 }

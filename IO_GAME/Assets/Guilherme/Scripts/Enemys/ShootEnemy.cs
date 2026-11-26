@@ -2,7 +2,9 @@ using UnityEngine;
 using UnityEngine.AI;
 using System.Collections;
 using System.Collections.Generic;
+using DG.Tweening;
 
+/// <summary>Inimigo "ninho": mantém distância e libera lacaios periodicamente.</summary>
 public class ShootEnemy : GenericEnemy
 {
     [Header("Spawn Settings")]
@@ -10,7 +12,7 @@ public class ShootEnemy : GenericEnemy
     [SerializeField] float distacePlayer = 5;
     [SerializeField] int maxSpawnedEnemies = 4;
 
-    private List<GameObject> activeSpawns = new List<GameObject>();
+    private readonly List<GameObject> activeSpawns = new List<GameObject>();
     private float _pathUpdateTimer;
     private const float PathUpdateInterval = 0.2f;
 
@@ -21,14 +23,18 @@ public class ShootEnemy : GenericEnemy
         areaCollider = GetComponentInChildren<CircleCollider2D>();
         rb = GetComponent<Rigidbody2D>();
         agent = GetComponent<NavMeshAgent>();
-        agent.updateUpAxis = false;
-        agent.updateRotation = false;
-        agent.stoppingDistance = distacePlayer; // seta uma vez s�
+        if (agent != null)
+        {
+            agent.updateUpAxis = false;
+            agent.updateRotation = false;
+            agent.stoppingDistance = distacePlayer;
+        }
     }
 
     protected override void Update()
     {
         base.Update();
+        if (IsDead) return;
 
         _pathUpdateTimer += Time.deltaTime;
 
@@ -43,25 +49,37 @@ public class ShootEnemy : GenericEnemy
     {
         activeSpawns.RemoveAll(enemy => enemy == null);
 
-        if (activeSpawns.Count < maxSpawnedEnemies)
+        if (shotPrefab != null && activeSpawns.Count < maxSpawnedEnemies)
         {
-            GameObject newEnemy = Instantiate(shotPrefab, transform.position, Quaternion.identity);
-            activeSpawns.Add(newEnemy);
+            // "Contração" antes de liberar o lacaio
+            if (CanAnimateScale)
+            {
+                transform.DOKill(true);
+                transform.DOPunchScale(BaseScale * 0.25f, 0.35f, 5).SetLink(gameObject);
+            }
+            yield return new WaitForSeconds(0.2f);
+
+            if (!IsDead)
+            {
+                GameObject newEnemy = Instantiate(shotPrefab, transform.position, Quaternion.identity);
+                activeSpawns.Add(newEnemy);
+
+                FX.Ring(transform.position, new Color(0.7f, 1f, 0.5f), 1f, 0.3f);
+                FX.Bubbles(transform.position, 4, 0.3f);
+                Sfx.Play(SfxType.Spawn, 0.6f);
+            }
         }
 
         yield return new WaitForSeconds(cooldown);
         isAttack = false;
     }
 
-    protected override void Patrol()
-    {
-        agent.isStopped = false;
-        base.Patrol();
-    }
-
     protected override void Chase()
     {
-        if (!feltPlayer || player == null) return;
+        if (!feltPlayer || player == null || agent == null) return;
+
+        if (!agent.enabled) agent.enabled = true;
+        if (!agent.isOnNavMesh) return;
 
         float distanceToPlayer = Vector2.Distance(transform.position, player.transform.position);
 
@@ -70,7 +88,6 @@ public class ShootEnemy : GenericEnemy
             agent.isStopped = false;
             canAttack = false;
 
-            // Atualiza rota s� a cada PathUpdateInterval
             if (_pathUpdateTimer >= PathUpdateInterval)
             {
                 _pathUpdateTimer = 0f;
@@ -82,5 +99,11 @@ public class ShootEnemy : GenericEnemy
             agent.isStopped = true;
             canAttack = true;
         }
+    }
+
+    public override void OnPlayerExitedArea()
+    {
+        canAttack = false;
+        base.OnPlayerExitedArea();
     }
 }

@@ -8,7 +8,7 @@ public class Pause : MonoBehaviour
     public GameObject pausePanel;
     public Button pauseButton;
     public Button resumeButton;
-    public Button restartButton;    // Bot„o de reiniciar
+    public Button restartButton;    // Bot√£o de reiniciar
     public Button menuButton;
 
     private bool paused = false;

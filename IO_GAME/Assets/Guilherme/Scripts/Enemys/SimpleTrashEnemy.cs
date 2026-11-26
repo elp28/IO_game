@@ -1,7 +1,9 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
+using DG.Tweening;
 
+/// <summary>Inimigo corpo-a-corpo: persegue e causa dano por contato.</summary>
 public class SimpleTrashEnemy : GenericEnemy
 {
     private PlayerLife _playerLife;
@@ -15,13 +17,17 @@ public class SimpleTrashEnemy : GenericEnemy
         areaCollider = GetComponentInChildren<CircleCollider2D>();
         rb = GetComponent<Rigidbody2D>();
         agent = GetComponent<NavMeshAgent>();
-        agent.updateUpAxis = false;
-        agent.updateRotation = false;
+        if (agent != null)
+        {
+            agent.updateUpAxis = false;
+            agent.updateRotation = false;
+        }
     }
 
     protected override void Update()
     {
         base.Update();
+        if (IsDead) return;
 
         _pathUpdateTimer += Time.deltaTime;
 
@@ -35,13 +41,12 @@ public class SimpleTrashEnemy : GenericEnemy
     protected override void OnCollisionEnter2D(Collision2D collision)
     {
         base.OnCollisionEnter2D(collision);
-
-        if (agent.isActiveAndEnabled && agent.isOnNavMesh)
-            agent.isStopped = true;
+        if (IsDead) return;
 
         PlayerLife playerLife = collision.gameObject.GetComponent<PlayerLife>();
         if (playerLife != null)
         {
+            SetAgentStopped(true);
             _playerLife = playerLife;
             canAttack = true;
         }
@@ -50,19 +55,27 @@ public class SimpleTrashEnemy : GenericEnemy
     protected override void OnCollisionExit2D(Collision2D collision)
     {
         base.OnCollisionExit2D(collision);
-
-        if (agent.isActiveAndEnabled && agent.isOnNavMesh)
-            agent.isStopped = false;
+        if (IsDead) return;
 
         if (collision.gameObject.GetComponent<PlayerLife>() != null)
+        {
+            SetAgentStopped(false);
             canAttack = false;
+        }
     }
 
     IEnumerator CicleDamage()
     {
-        // Usa referência cacheada em vez de GetComponent todo ciclo
-        if (_playerLife != null)
+        if (_playerLife != null && !_playerLife.IsDead)
+        {
+            // "Mordida": pulsa ao causar dano
+            if (CanAnimateScale)
+            {
+                transform.DOKill(true);
+                transform.DOPunchScale(BaseScale * 0.18f, 0.18f, 4).SetLink(gameObject);
+            }
             _playerLife.TakeDamage(damage);
+        }
 
         yield return new WaitForSeconds(cooldown);
         isAttack = false;
@@ -70,18 +83,11 @@ public class SimpleTrashEnemy : GenericEnemy
 
     protected override void Chase()
     {
-        // Atualiza rota só a cada PathUpdateInterval — não todo frame
+        // Atualiza rota sÃ³ a cada PathUpdateInterval â€” nÃ£o todo frame
         if (_pathUpdateTimer >= PathUpdateInterval)
         {
             _pathUpdateTimer = 0f;
             base.Chase();
-            if (player != null)
-                agent.SetDestination(player.transform.position);
         }
-    }
-
-    protected override void Patrol()
-    {
-        base.Patrol();
     }
 }

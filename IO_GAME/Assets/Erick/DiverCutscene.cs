@@ -4,13 +4,13 @@ using System.Collections;
 
 public class DiverCutscene : MonoBehaviour
 {
-    [Header("ReferÍncias do Player")]
+    [Header("Refer√™ncias do Player")]
     public GameObject player;
     public Animator playerAnimator;
     public MonoBehaviour playerMovementScript;
     public Transform targetPoint;
 
-    [Header("ReferÍncias da UI")]
+    [Header("Refer√™ncias da UI")]
     public Image fadePanel;
     public CanvasGroup textoGrupo1;   // Seus textos precisam desse componente!
     public CanvasGroup textoGrupo2;
@@ -21,7 +21,7 @@ public class DiverCutscene : MonoBehaviour
     public AudioSource sfxSource;
     public AudioSource musicSource;
 
-    [Header("ConfiguraÁıes de Tempo")]
+    [Header("Configura√ß√µes de Tempo")]
     public float tempoPretoSolido = 5.0f;
     public float duracaoFadeTextos = 1.5f;
     public float duracaoFadePainel = 2.0f;
@@ -44,8 +44,8 @@ public class DiverCutscene : MonoBehaviour
     IEnumerator ExecuteCutsceneSequence()
     {
         // TRAVA O PLAYER
-        playerMovementScript.enabled = false;
-        playerAnimator.SetBool("isSwimming", true);
+        if (playerMovementScript != null) playerMovementScript.enabled = false;
+        if (playerAnimator != null) playerAnimator.SetBool("isSwimming", true);
 
         // 1. ESPERA COM TEXTO NA TELA
         yield return new WaitForSeconds(tempoPretoSolido);
@@ -78,7 +78,7 @@ public class DiverCutscene : MonoBehaviour
         }
         if (fadePanel != null) fadePanel.gameObject.SetActive(false);
 
-        // 4. SOM + M⁄SICA + BOLHAS (TUDO JUNTO AGORA)
+        // 4. SOM + M√öSICA + BOLHAS (TUDO JUNTO AGORA)
         if (sfxSource) sfxSource.Play();
         if (musicSource) musicSource.Play();
 
@@ -88,7 +88,7 @@ public class DiverCutscene : MonoBehaviour
                 Instantiate(bubblePrefab, bubbleSpawnPoint.position, Quaternion.identity);
         }
 
-        // 5. MOVIMENTA«√O
+        // 5. MOVIMENTA√á√ÉO
         float direcaoX = targetPoint.position.x - player.transform.position.x;
         player.transform.eulerAngles = new Vector3(0, direcaoX > 0 ? 0 : 180, 0);
 
@@ -99,10 +99,10 @@ public class DiverCutscene : MonoBehaviour
         }
         player.transform.position = targetPoint.position;
 
-        // 6. FINALIZA«√O
-        playerAnimator.SetBool("isSwimming", false);
-        playerAnimator.SetTrigger("standIdle");
+        // 6. FINALIZA√á√ÉO
+        if (playerAnimator != null) playerAnimator.SetBool("isSwimming", false);
+        if (playerAnimator != null) playerAnimator.SetTrigger("standIdle");
         yield return new WaitForSeconds(0.5f);
-        playerMovementScript.enabled = true;
+        if (playerMovementScript != null) playerMovementScript.enabled = true;
     }
 }

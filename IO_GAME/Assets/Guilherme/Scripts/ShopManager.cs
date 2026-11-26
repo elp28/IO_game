@@ -65,14 +65,12 @@ public class ShopManager : MonoBehaviour
 
         if (!ResourceManager.instance.CanAfford(offer.Cost))
         {
-            Debug.Log($"[Loja] Recursos insuficientes para: {offer.DisplayName}");
             return false;
         }
 
         ResourceManager.instance.Spend(offer.Cost);
         PlayerUpgradeManager.instance.ApplyUpgrade(offer.Upgrade);
 
-        Debug.Log($"[Loja] Compra concluída: {offer.DisplayName} → Nível {offer.NextLevel}");
 
         CurrentOffers.Remove(offer);
         return true;
@@ -89,7 +87,6 @@ public class ShopManager : MonoBehaviour
 
         if (valid.Count == 0)
         {
-            Debug.Log("[Loja] Nenhum upgrade disponível.");
             return new List<ShopOffer>();
         }
 

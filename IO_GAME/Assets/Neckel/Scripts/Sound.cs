@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class Sound : MonoBehaviour
 {
-    public static Sound Instance;  // ISSO AQUI É O QUE FALTAVA!
+    public static Sound Instance;  // ISSO AQUI Ã‰ O QUE FALTAVA!
 
     public AudioSource sfxSource;
     public AudioClip clickSound;
@@ -15,11 +15,9 @@ public class Sound : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
-            Debug.Log("SoundManager único criado");
         }
         else
         {
-            Debug.Log("SoundManager duplicado destruído");
             Destroy(gameObject);
         }
     }

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using DG.Tweening;
 
 [RequireComponent(typeof(Collider2D))]
 public class PollutedArea : MonoBehaviour
@@ -30,11 +31,12 @@ public class PollutedArea : MonoBehaviour
         foreach (var hit in hits)
             TryRegisterEnemy(hit.GetComponent<GenericEnemy>());
 
-        Debug.Log($"[{gameObject.name}] {_enemies.Count} inimigo(s) registrado(s).");
-
         if (station != null) station.SetActive(false);
 
-        GameManager.instance?.RegisterArea();
+        if (GameManager.instance != null) GameManager.instance.RegisterArea();
+
+        // Área sem nenhum inimigo: considera limpa logo de cara
+        if (_enemies.Count == 0) StartCoroutine(ClearIfStillEmpty());
 
         // Checa inimigos spawnados em runtime
         StartCoroutine(WatchForNewEnemies());
@@ -100,9 +102,19 @@ public class PollutedArea : MonoBehaviour
         AreaUIManager.instance?.HideArea();
     }
 
+    private IEnumerator ClearIfStillEmpty()
+    {
+        // dá tempo de inimigos spawnados em runtime se registrarem
+        yield return new WaitForSeconds(1f);
+        _enemies.RemoveAll(e => e == null);
+        if (_enemies.Count == 0) ClearArea();
+    }
+
     public void OnEnemyDied(GenericEnemy enemy)
     {
+        if (_isCleared) return;
         _enemies.Remove(enemy);
+        _enemies.RemoveAll(e => e == null);
         AreaUIManager.instance?.UpdateEnemyCount(this);
 
         if (_enemies.Count == 0)
@@ -114,12 +126,32 @@ public class PollutedArea : MonoBehaviour
         if (_isCleared) return;
         _isCleared = true;
 
-        Debug.Log($"[{gameObject.name}] Área limpa!");
-        AreaUIManager.instance?.OnAreaCleared(this);
-        GameManager.instance?.OnAreaCleared();
+        if (AreaUIManager.instance != null && _playerInside) AreaUIManager.instance.OnAreaCleared(this);
+
+        Sfx.Play(SfxType.AreaCleared);
+        GameFeel.Shake(0.2f);
 
         if (station != null)
+        {
             station.SetActive(true);
+
+            // Estação "surge" com destaque
+            Vector3 p = station.transform.position;
+            FX.Ring(p, UITheme.Accent, 2.5f, 0.6f);
+            FX.Ring(p, Color.white, 1.5f, 0.45f);
+            FX.Bubbles(p, 14, 0.8f);
+            FX.Sparkle(p, UITheme.Accent, 12, 1f);
+
+            if (station.GetComponent<AppearAnimation>() == null)
+            {
+                Transform t = station.transform;
+                Vector3 baseScale = t.localScale;
+                t.localScale = Vector3.zero;
+                t.DOScale(baseScale, 0.6f).SetEase(Ease.OutBack).SetLink(station);
+            }
+        }
+
+        if (GameManager.instance != null) GameManager.instance.OnAreaCleared();
     }
 
     public bool ContainsPoint(Vector3 point)

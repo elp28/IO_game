@@ -3,7 +3,7 @@ using UnityEngine.InputSystem; // Importante adicionar essa linha!
 
 public partial class PlayerSwimming : MonoBehaviour
 {
-    [Header("Configurações")]
+    [Header("ConfiguraÃ§Ãµes")]
     public float swimSpeed = 5f;
     public Rigidbody2D rb;
     public Animator anim;
@@ -11,7 +11,7 @@ public partial class PlayerSwimming : MonoBehaviour
 
     private Vector2 moveInput;
 
-    // Esse método é chamado automaticamente pelo componente "Player Input"
+    // Esse mÃ©todo Ã© chamado automaticamente pelo componente "Player Input"
     public void OnMove(InputValue value)
     {
         moveInput = value.Get<Vector2>();
@@ -24,7 +24,7 @@ public partial class PlayerSwimming : MonoBehaviour
 
     void Update()
     {
-        // Animação e Direção
+        // AnimaÃ§Ã£o e DireÃ§Ã£o
         bool isMoving = moveInput.sqrMagnitude > 0.01f;
         anim.SetBool("isSwimming", isMoving);
 

@@ -41,12 +41,16 @@ public class Projectil : MonoBehaviour
         if (playerLife != null)
         {
             playerLife.TakeDamage(_damage);
+            FX.Burst(transform.position, new Color(1f, 0.55f, 0.4f), 6, 3f, 0.14f, 0.3f);
             Destroy(gameObject);
             return;
         }
 
         // Destrói ao bater em qualquer coisa sólida que não seja inimigo
-        if (col.GetComponent<GenericEnemy>() == null)
+        if (col.GetComponentInParent<GenericEnemy>() == null)
+        {
+            FX.Burst(transform.position, new Color(0.8f, 0.9f, 1f), 4, 2f, 0.1f, 0.25f);
             Destroy(gameObject);
+        }
     }
 }

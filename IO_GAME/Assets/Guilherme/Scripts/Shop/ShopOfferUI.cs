@@ -118,7 +118,7 @@ public class ShopOfferUI : MonoBehaviour
 
         if (success)
         {
-            _purchasing = true;
+            _purchasing = true; GameStats.UpgradesBought++;
             if (buyButton != null) buyButton.interactable = false;
 
             Sfx.Play(SfxType.Purchase);

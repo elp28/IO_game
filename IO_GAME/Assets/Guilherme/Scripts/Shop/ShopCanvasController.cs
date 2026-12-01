@@ -68,6 +68,12 @@ public class ShopCanvasController : MonoBehaviour
     /// </summary>
     public void OpenShop(ShopStation station)
     {
+        // A loja nova (ShopScreen) substitui o painel antigo da cena
+        if (station != null)
+        {
+            ShopScreen.Open(station);
+            return;
+        }
         if (station == null || shopPanel == null) return;
         _currentStation = station;
 

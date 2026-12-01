@@ -236,7 +236,7 @@ public class GenericEnemy : MonoBehaviour
     protected virtual void Die()
     {
         if (_isDead) return;
-        _isDead = true;
+        _isDead = true; GameStats.EnemiesDefeated++;
         canAttack = false;
 
         if (_area != null)

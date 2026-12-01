@@ -27,6 +27,7 @@ public class FX : MonoBehaviour
         public Color color;
         public float wobble;
         public float wobbleSeed;
+        public bool softEdges;
         public bool active;
     }
 
@@ -63,7 +64,7 @@ public class FX : MonoBehaviour
     {
         get
         {
-            if (_dotSprite == null) _dotSprite = CreateRadialSprite(64, ring: false);
+            if (_dotSprite == null) _dotSprite = CreatePixelSprite(PixelShape.Dot);
             return _dotSprite;
         }
     }
@@ -72,18 +73,32 @@ public class FX : MonoBehaviour
     {
         get
         {
-            if (_ringSprite == null) _ringSprite = CreateRadialSprite(128, ring: true);
+            if (_ringSprite == null) _ringSprite = CreatePixelSprite(PixelShape.Ring);
             return _ringSprite;
         }
     }
 
-    private static Sprite CreateRadialSprite(int size, bool ring)
+    private static Sprite _bubbleSprite;
+    public static Sprite BubbleSprite
     {
+        get
+        {
+            if (_bubbleSprite == null) _bubbleSprite = CreatePixelSprite(PixelShape.Bubble);
+            return _bubbleSprite;
+        }
+    }
+
+    private enum PixelShape { Dot, Ring, Bubble }
+
+    /// <summary>Sprites minúsculos com filtro Point — partículas com cara de pixel art.</summary>
+    private static Sprite CreatePixelSprite(PixelShape shape)
+    {
+        int size = shape switch { PixelShape.Dot => 4, PixelShape.Ring => 21, _ => 9 };
         var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
         {
             wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Bilinear,
-            name = ring ? "FX_Ring" : "FX_Dot"
+            filterMode = FilterMode.Point,
+            name = "FX_" + shape
         };
 
         float r = size * 0.5f;
@@ -94,23 +109,28 @@ public class FX : MonoBehaviour
             {
                 float dx = x + 0.5f - r;
                 float dy = y + 0.5f - r;
-                float d = Mathf.Sqrt(dx * dx + dy * dy) / r; // 0 centro → 1 borda
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                byte a = 0;
 
-                float a;
-                if (ring)
+                switch (shape)
                 {
-                    // anel fino com borda suave
-                    float band = Mathf.Abs(d - 0.86f);
-                    a = Mathf.Clamp01(1f - band / 0.1f);
-                    a *= a;
+                    case PixelShape.Dot:
+                        // quadradinho 4x4 sem as quinas
+                        bool corner = (x == 0 || x == size - 1) && (y == 0 || y == size - 1);
+                        a = corner ? (byte)0 : (byte)255;
+                        break;
+                    case PixelShape.Ring:
+                        a = (d <= r - 0.3f && d >= r - 2.3f) ? (byte)255 : (byte)0;
+                        break;
+                    case PixelShape.Bubble:
+                        if (d <= r - 0.3f && d >= r - 1.4f) a = 255;          // contorno
+                        else if (d < r - 1.4f) a = 70;                        // interior translúcido
+                        if (x == 2 && y == size - 3) a = 255;                 // brilho
+                        if (x == 3 && y == size - 3) a = 255;
+                        if (x == 2 && y == size - 4) a = 255;
+                        break;
                 }
-                else
-                {
-                    // disco sólido com borda suave
-                    a = Mathf.Clamp01((1f - d) / 0.25f);
-                }
-
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                pixels[y * size + x] = new Color32(255, 255, 255, a);
             }
         }
 
@@ -170,6 +190,15 @@ public class FX : MonoBehaviour
     }
 
     /// <summary>Partículas que "sobem" suavemente — cura/brilho.</summary>
+    /// <summary>Partícula de "neve marinha": surge e some devagar (efeito de profundidade).</summary>
+    public static void Snow(Vector3 pos, Vector2 velocity, float size, float life, Color color)
+    {
+        var fx = Instance;
+        int before = fx._active.Count;
+        fx.Emit(Kind.Dot, pos, velocity, drag: 0f, gravity: 0f, life, size, size, color, 0.6f);
+        if (fx._active.Count > before) fx._active[fx._active.Count - 1].softEdges = true;
+    }
+
     public static void Sparkle(Vector3 pos, Color color, int count = 6, float spread = 0.5f)
     {
         var fx = Instance;
@@ -192,7 +221,7 @@ public class FX : MonoBehaviour
         Particle p = GetParticle();
         if (p == null) return;
 
-        p.sr.sprite = kind == Kind.Dot ? DotSprite : RingSprite;
+        p.sr.sprite = kind == Kind.Dot ? DotSprite : kind == Kind.Ring ? RingSprite : BubbleSprite;
         p.tr.position = new Vector3(pos.x, pos.y, 0f);
         p.tr.localScale = Vector3.one * startSize;
         p.velocity = velocity;
@@ -205,6 +234,7 @@ public class FX : MonoBehaviour
         p.color = color;
         p.wobble = wobble;
         p.wobbleSeed = Random.value * 10f;
+        p.softEdges = false;
         p.sr.color = color;
         p.sr.gameObject.SetActive(true);
         p.active = true;
@@ -270,7 +300,7 @@ public class FX : MonoBehaviour
             p.tr.localScale = new Vector3(size, size, 1f);
 
             Color c = p.color;
-            c.a = p.color.a * (1f - t * t);
+            c.a = p.color.a * (p.softEdges ? Mathf.Sin(t * Mathf.PI) : (1f - t * t));
             p.sr.color = c;
         }
     }

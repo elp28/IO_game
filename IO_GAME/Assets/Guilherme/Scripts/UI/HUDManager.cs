@@ -28,12 +28,29 @@ public class HUDManager : MonoBehaviour
     [SerializeField] TextMeshProUGUI metalText;
     [SerializeField] TextMeshProUGUI plasticText;
 
-    private readonly Color oxyColorFull     = new Color(0.25f, 0.65f, 1f);
-    private readonly Color colorFull        = new Color(0.2f, 0.85f, 0.4f);
-    private readonly Color oxyColorMid      = new Color(0.45f, 0.45f, 0.95f);
-    private readonly Color colorMid         = new Color(1f,   0.72f, 0.1f);
-    private readonly Color oxyColorCritical = new Color(0.95f, 0.2f, 0.35f);
-    private readonly Color colorCritical    = new Color(0.95f, 0.22f, 0.22f);
+    // Paleta do EcoDeep (mesmos tons do logo e da arte)
+    private readonly Color oxyColorFull     = new Color32(110, 196, 255, 255);
+    private readonly Color colorFull        = new Color32(96, 222, 120, 255);
+    private readonly Color oxyColorMid      = new Color32(96, 140, 230, 255);
+    private readonly Color colorMid         = new Color32(255, 166, 43, 255);
+    private readonly Color oxyColorCritical = new Color32(242, 84, 91, 255);
+    private readonly Color colorCritical    = new Color32(242, 84, 91, 255);
+
+    // "Barra fantasma": mostra por um instante quanto foi perdido
+    private Image _lifeTrail, _oxyTrail;
+    private float _lifeTrailValue = 1f, _oxyTrailValue = 1f;
+    private float _lifeTrailHold, _oxyTrailHold;
+
+    public Image LifeFill => lifeBarFill;
+    public Image OxygenFill => oxyBarFill;
+    public Button StationButton => butStation;
+
+    /// <summary>Chamado pelo HudSkin depois de criar as barras fantasma.</summary>
+    public void AttachTrails(Image lifeTrail, Image oxyTrail)
+    {
+        _lifeTrail = lifeTrail;
+        _oxyTrail = oxyTrail;
+    }
 
     private int lastBagTotal = -1;
     private int lastBagMax   = -1;
@@ -54,8 +71,8 @@ public class HUDManager : MonoBehaviour
     {
         RefreshBag();
 
-        if (lifeBarFill != null) _lifeBaseScale = lifeBarFill.rectTransform.localScale;
-        if (oxyBarFill != null)  _oxyBaseScale  = oxyBarFill.rectTransform.localScale;
+        if (lifeBarFill != null) _lifeBaseScale = PulseTarget(lifeBarFill).localScale;
+        if (oxyBarFill != null)  _oxyBaseScale  = PulseTarget(oxyBarFill).localScale;
 
         if (butStation != null)
         {
@@ -77,6 +94,11 @@ public class HUDManager : MonoBehaviour
         RefreshLife();
         RefreshBag();
         RefreshOxygen();
+
+        // PC: tecla E abre a loja quando estiver numa estação
+        if (Input.GetKeyDown(KeyCode.E) && !ShopScreen.IsOpen && !GameplayUI.IsPaused &&
+            butStation != null && butStation.interactable)
+            OpenShop();
     }
 
     // ─────────────────────────────────────────────
@@ -95,7 +117,8 @@ public class HUDManager : MonoBehaviour
         Color targetColor = target > 0.6f ? colorFull : target > 0.3f ? colorMid : colorCritical;
         lifeBarFill.color = Color.Lerp(lifeBarFill.color, targetColor, Time.unscaledDeltaTime * 8f);
 
-        SetCritical(ref _lifeCritical, ref _lifePulse, lifeBarFill.rectTransform, _lifeBaseScale, target <= 0.3f && target > 0f);
+        UpdateTrail(_lifeTrail, ref _lifeTrailValue, ref _lifeTrailHold, _lifeShown);
+        SetCritical(ref _lifeCritical, ref _lifePulse, PulseTarget(lifeBarFill), _lifeBaseScale, target <= 0.3f && target > 0f);
     }
 
     void RefreshOxygen()
@@ -109,7 +132,35 @@ public class HUDManager : MonoBehaviour
         Color targetColor = target > 0.6f ? oxyColorFull : target > 0.3f ? oxyColorMid : oxyColorCritical;
         oxyBarFill.color = Color.Lerp(oxyBarFill.color, targetColor, Time.unscaledDeltaTime * 8f);
 
-        SetCritical(ref _oxyCritical, ref _oxyPulse, oxyBarFill.rectTransform, _oxyBaseScale, target <= 0.3f && target > 0f);
+        UpdateTrail(_oxyTrail, ref _oxyTrailValue, ref _oxyTrailHold, _oxyShown);
+        SetCritical(ref _oxyCritical, ref _oxyPulse, PulseTarget(oxyBarFill), _oxyBaseScale, target <= 0.3f && target > 0f);
+    }
+
+    /// <summary>O medidor inteiro (moldura + ícone + barra) pulsa junto quando crítico.</summary>
+    private static RectTransform PulseTarget(Image fill)
+    {
+        var parent = fill.rectTransform.parent as RectTransform;
+        return parent != null ? parent : fill.rectTransform;
+    }
+
+    private static void UpdateTrail(Image trail, ref float value, ref float hold, float shown)
+    {
+        if (trail == null) return;
+
+        if (shown >= value)
+        {
+            value = shown;                    // curou: acompanha na hora
+            hold = 0.35f;
+        }
+        else if (hold > 0f)
+        {
+            hold -= Time.unscaledDeltaTime;   // segura um instante mostrando a perda
+        }
+        else
+        {
+            value = Mathf.MoveTowards(value, shown, Time.unscaledDeltaTime * 0.6f);
+        }
+        trail.fillAmount = value;
     }
 
     /// <summary>Liga/desliga um único "pulso" em loop — nunca empilha tweens.</summary>
@@ -123,7 +174,7 @@ public class HUDManager : MonoBehaviour
 
         if (critical)
         {
-            pulse = rt.DOScale(new Vector3(baseScale.x * 1.04f, baseScale.y * 1.18f, baseScale.z), 0.35f)
+            pulse = rt.DOScale(new Vector3(baseScale.x * 1.02f, baseScale.y * 1.08f, baseScale.z), 0.35f)
                       .SetEase(Ease.InOutSine)
                       .SetLoops(-1, LoopType.Yoyo)
                       .SetLink(rt.gameObject);
@@ -177,7 +228,7 @@ public class HUDManager : MonoBehaviour
         if (img != null)
         {
             Color color = img.color;
-            color.a = isInStation ? _stationBaseAlpha : _stationBaseAlpha * 0.35f;
+            color.a = isInStation ? _stationBaseAlpha : _stationBaseAlpha * 0.75f;
             img.DOKill();
             img.DOColor(color, 0.2f).SetLink(img.gameObject);
         }
@@ -197,6 +248,10 @@ public class HUDManager : MonoBehaviour
 
     public void ActivePanelStation(bool onStation)
     {
+        // A loja agora é a ShopScreen: abrir/fechar passa por ela
+        if (onStation) { OpenShop(); return; }
+        ShopScreen.CloseIfOpen();
+
         if (panelStation == null) return;
 
         if (onStation)
@@ -267,6 +322,12 @@ public class HUDManager : MonoBehaviour
 
     public void OpenShop()
     {
+        // Garante a estação mesmo se algum aviso de entrada se perdeu
+        if (_currentStation == null && playerCollect != null && playerCollect.CurrentStation != null)
+            _currentStation = playerCollect.CurrentStation.ShopStation;
+        if (_currentStation == null && playerCollect != null && playerCollect.CurrentStation != null)
+            _currentStation = playerCollect.CurrentStation.GetComponentInParent<ShopStation>();
+
         if (_currentStation == null)
         {
             GameplayUI.Toast("Vá até uma estação de reciclagem", UITheme.Warn);
@@ -274,8 +335,8 @@ public class HUDManager : MonoBehaviour
             return;
         }
 
-        if (ShopCanvasController.instance != null)
-            ShopCanvasController.instance.OpenShop(_currentStation);
+        // Loja nova (pixel art, cabe em qualquer tela) — uma única dona do painel
+        ShopScreen.Open(_currentStation);
     }
 
     void DoAnimText(TextMeshProUGUI typeText)

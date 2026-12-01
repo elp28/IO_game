@@ -163,7 +163,7 @@ public class TrashItemGeneric : MonoBehaviour
         Vector3 p = transform.position;
         Color c = UITheme.ForTrash(typeItem);
         FX.Burst(p, c, 5, 2.5f, 0.14f, 0.3f);
-        Sfx.Play(SfxType.Pickup, 0.75f, _pickupPitch);
+        Sfx.Play(SfxType.Pickup, 0.75f, _pickupPitch); GameStats.TrashCollected++;
         FloatingText.Spawn(p + Vector3.up * 0.35f, "+1", c, 3f, 0.6f, 0.6f);
 
         transform.DOKill();

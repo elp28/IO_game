@@ -96,7 +96,7 @@ public class GameManager : MonoBehaviour
         Sfx.Play(SfxType.Lose);
         GameEnded?.Invoke(false);
 
-        StartCoroutine(ShowPanelAfterDelay(gameOverPanel, endPanelDelay * 0.6f));
+        StartCoroutine(ShowPanelAfterDelay(gameOverPanel, endPanelDelay * 0.6f, false));
     }
 
     public void OnRestartClicked()
@@ -104,16 +104,8 @@ public class GameManager : MonoBehaviour
         if (_isLoadingScene) return;
         _isLoadingScene = true;
 
-        Time.timeScale = 1f;
-        AudioListener.pause = false;
-
-        if (restartTransition != null && FindFirstObjectByType<TransitionManager>() != null)
-            TransitionManager.Instance().Transition(
-                SceneManager.GetActiveScene().buildIndex,
-                restartTransition,
-                transitionDelay);
-        else
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        // Transição "inundação" pixel art (funciona pausado e no celular)
+        PixelTransition.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     // ─────────────────────────────────────────────
@@ -133,7 +125,7 @@ public class GameManager : MonoBehaviour
         var player = FindFirstObjectByType<PlayerMove>();
         if (player != null) StartCoroutine(Celebrate(player.transform));
 
-        StartCoroutine(ShowPanelAfterDelay(gameWinPanel, endPanelDelay));
+        StartCoroutine(ShowPanelAfterDelay(gameWinPanel, endPanelDelay, true));
     }
 
     public void OnMenuClicked()
@@ -141,16 +133,7 @@ public class GameManager : MonoBehaviour
         if (_isLoadingScene) return;
         _isLoadingScene = true;
 
-        Time.timeScale = 1f;
-        AudioListener.pause = false;
-
-        if (menuTransition != null && FindFirstObjectByType<TransitionManager>() != null)
-            TransitionManager.Instance().Transition(
-                0,
-                menuTransition,
-                transitionDelay);
-        else
-            SceneManager.LoadScene(0);
+        PixelTransition.LoadScene(0);
     }
 
     // ─────────────────────────────────────────────
@@ -180,10 +163,16 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    private IEnumerator ShowPanelAfterDelay(GameObject panel, float delay)
+    private IEnumerator ShowPanelAfterDelay(GameObject panel, float delay, bool won)
     {
         yield return new WaitForSeconds(delay);
-        ShowPanelWithTransition(panel);
+
+        // Tela de fim de jogo no estilo do EcoDeep (com estatísticas da partida).
+        // Os painéis antigos da cena ficam como reserva caso a UI extra não exista.
+        if (GameplayUI.Instance != null)
+            GameplayUI.Instance.ShowEndScreen(won);
+        else
+            ShowPanelWithTransition(panel);
     }
 
     private void ShowPanelWithTransition(GameObject panel)

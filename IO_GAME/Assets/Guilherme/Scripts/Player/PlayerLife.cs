@@ -32,7 +32,7 @@ public class PlayerLife : MonoBehaviour
     [SerializeField] private float stationOxyRegenPerSecond = 40f;
 
     bool isAtStation;
-    private int _stationContacts;
+    private float _nextStationCheck;
     private float _timeSinceLastDamage;
     private float _invulnerableUntil;
     private bool _forceInvulnerable;
@@ -50,6 +50,7 @@ public class PlayerLife : MonoBehaviour
 
     public bool IsDead => _isDead;
     public bool IsAtStation => isAtStation;
+    public bool DiedFromOxygen { get; private set; }
 
     void Awake()
     {
@@ -67,6 +68,7 @@ public class PlayerLife : MonoBehaviour
     void Update()
     {
         if (_isDead) return;
+        UpdateStation();
 
         if (isAtStation)
         {
@@ -80,7 +82,7 @@ public class PlayerLife : MonoBehaviour
         }
         else
         {
-            GameplayUI.Toast("Sem oxigênio!", UITheme.Oxygen, 0f);
+            DiedFromOxygen = true;
             Die();
             return;
         }
@@ -138,26 +140,19 @@ public class PlayerLife : MonoBehaviour
     /// <summary>Usado no fim de jogo para ignorar qualquer dano extra.</summary>
     public void SetInvulnerable(bool value) => _forceInvulnerable = value;
 
-    void OnTriggerEnter2D(Collider2D collider)
+    /// <summary>Estação detectada por consulta de física (robusto, não perde eventos).</summary>
+    private void UpdateStation()
     {
-        if (collider.GetComponent<BoxCollect>() == null) return;
-        _stationContacts++;
-        if (!isAtStation && !_isDead)
-        {
-            isAtStation = true;
-            if (currentLife < maxLife || currentOxygen < maxOxygen * 0.98f)
-            {
-                Sfx.Play(SfxType.UIOpen, 0.7f);
-                FloatingText.Spawn(transform.position + Vector3.up * 0.8f, "Recarregando", UITheme.Oxygen, 3.2f);
-            }
-        }
-    }
+        if (Time.time < _nextStationCheck) return;
+        _nextStationCheck = Time.time + 0.1f;
 
-    void OnTriggerExit2D(Collider2D collider)
-    {
-        if (collider.GetComponent<BoxCollect>() == null) return;
-        _stationContacts = Mathf.Max(0, _stationContacts - 1);
-        if (_stationContacts == 0) isAtStation = false;
+        bool now = !_isDead && StationSensor.Find(transform.position) != null;
+        if (now && !isAtStation && (currentLife < maxLife || currentOxygen < maxOxygen * 0.98f))
+        {
+            Sfx.Play(SfxType.UIOpen, 0.7f);
+            FloatingText.Spawn(transform.position + Vector3.up * 0.8f, "Recarregando", UITheme.Oxygen, 3.2f);
+        }
+        isAtStation = now;
     }
 
     void Die()

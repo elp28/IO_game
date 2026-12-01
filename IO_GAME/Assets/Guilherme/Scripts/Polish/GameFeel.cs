@@ -44,8 +44,18 @@ public class GameFeel : MonoBehaviour
     // API
     // ─────────────────────────────────────────────
 
+    private const string ShakePref = "opt_shake";
+
+    /// <summary>Opção do jogador (acessibilidade): liga/desliga o tremor de tela.</summary>
+    public static bool ShakeEnabled
+    {
+        get => PlayerPrefs.GetInt(ShakePref, 1) == 1;
+        set => PlayerPrefs.SetInt(ShakePref, value ? 1 : 0);
+    }
+
     public static void Shake(float amount)
     {
+        if (!ShakeEnabled) return;
         Instance._trauma = Mathf.Clamp01(Instance._trauma + amount);
     }
 

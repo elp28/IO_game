@@ -32,8 +32,17 @@ public class PlayerCollect : MonoBehaviour
     private float _comboPitch = 1f;
     private float _lastPickupTime;
     private bool _isDelivering;
-    private int _stationContacts;
     private BoxCollect _currentStation;
+    private float _nextStationCheck;
+
+    /// <summary>Estação em que o jogador está agora (null = nenhuma).</summary>
+    public BoxCollect CurrentStation => _currentStation;
+
+    void OnDisable()
+    {
+        // Coroutines param ao desativar — não deixa a entrega "presa"
+        _isDelivering = false;
+    }
 
     // ─────────────────────────────────────────────
     // COLETA
@@ -41,6 +50,8 @@ public class PlayerCollect : MonoBehaviour
 
     void Update()
     {
+        UpdateStation();
+
         // Ímã: puxa lixo próximo (checado algumas vezes por segundo)
         if (magnetRadius <= 0f || Time.time < _nextMagnetCheck) return;
         _nextMagnetCheck = Time.time + 0.1f;
@@ -59,37 +70,44 @@ public class PlayerCollect : MonoBehaviour
     {
         if (collision.CompareTag("coletable"))
             TryCollect(collision.GetComponent<TrashItemGeneric>(), quietWhenFull: false);
-
-        BoxCollect boxCollect = collision.GetComponent<BoxCollect>();
-        if (boxCollect != null)
-        {
-            _stationContacts++;
-            if (_currentStation == boxCollect && _stationContacts > 1) return; // mesmo contato, outro collider
-
-            _currentStation = boxCollect;
-            if (hudManager != null)
-            {
-                hudManager.ActiveButtonStation(true);
-                hudManager.SetCurrentStation(boxCollect.ShopStation);
-            }
-            if (!_isDelivering) StartCoroutine(DeliverItemsOneByOne(boxCollect.transform));
-        }
     }
 
-    void OnTriggerExit2D(Collider2D collision)
+    // ─────────────────────────────────────────────
+    // ESTAÇÃO — detectada por consulta de física (não depende de eventos
+    // de entrada/saída, que podem se perder e deixavam a loja "travada")
+    // ─────────────────────────────────────────────
+
+    private void UpdateStation()
     {
-        BoxCollect boxCollect = collision.GetComponent<BoxCollect>();
-        if (boxCollect == null) return;
+        if (Time.time < _nextStationCheck) return;
+        _nextStationCheck = Time.time + 0.1f;
 
-        _stationContacts = Mathf.Max(0, _stationContacts - 1);
-        if (_stationContacts > 0) return;
-
-        _currentStation = null;
-        if (hudManager != null)
+        BoxCollect now = StationSensor.Find(transform.position);
+        if (now != _currentStation)
         {
-            hudManager.ActiveButtonStation(false);
-            hudManager.ClearCurrentStation();
+            BoxCollect old = _currentStation;
+            _currentStation = now;
+
+            if (old != null && now == null)
+            {
+                if (hudManager != null)
+                {
+                    hudManager.ActiveButtonStation(false);
+                    hudManager.ClearCurrentStation();
+                }
+                ShopScreen.CloseIfOpen();
+            }
+
+            if (now != null && hudManager != null)
+            {
+                hudManager.ActiveButtonStation(true);
+                hudManager.SetCurrentStation(now.ShopStation);
+            }
         }
+
+        // Na estação com lixo na mochila → entrega (também se coletou algo estando lá)
+        if (_currentStation != null && !_isDelivering && _itemTypes.Count > 0)
+            StartCoroutine(DeliverItemsOneByOne(_currentStation.transform));
     }
 
     private void TryCollect(TrashItemGeneric trash, bool quietWhenFull)
@@ -166,7 +184,7 @@ public class PlayerCollect : MonoBehaviour
             };
             if (ResourceManager.instance != null) ResourceManager.instance.Add(resource, 1);
 
-            currentTotal = Mathf.Max(0, currentTotal - 1);
+            currentTotal = Mathf.Max(0, currentTotal - 1); GameStats.TrashRecycled++;
             Sfx.Play(SfxType.Deliver, 0.7f, pitch);
             if (station != null) FX.Burst(station.position, UITheme.ForTrash(capturedType), 4, 2f, 0.14f, 0.3f);
         }

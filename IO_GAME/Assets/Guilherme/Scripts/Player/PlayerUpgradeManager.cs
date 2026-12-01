@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using UnityEngine;
 
 /// <summary>Qual atributo do jogador um upgrade melhora.</summary>
@@ -129,12 +127,7 @@ public class PlayerUpgradeManager : MonoBehaviour
 
     private static string Normalize(string s)
     {
-        if (string.IsNullOrEmpty(s)) return "";
-        string d = s.ToLowerInvariant().Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(d.Length);
-        foreach (char c in d)
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
-        return sb.ToString();
+        return TextUtil.Simplify(s);
     }
 
     // ─────────────────────────────────────────────

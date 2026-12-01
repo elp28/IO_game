@@ -15,17 +15,14 @@ public static class FloatingText
         go.transform.position = new Vector3(position.x, position.y, 0f);
 
         var tmp = go.AddComponent<TextMeshPro>();
-        if (UITheme.Font != null) tmp.font = UITheme.Font;
+        UITheme.StylePixelText(tmp);
         tmp.text = text;
         tmp.fontSize = fontSize;
-        tmp.fontStyle = FontStyles.Bold;
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.color = color;
         tmp.textWrappingMode = TextWrappingModes.NoWrap;
         tmp.sortingLayerID = FXSorting.TopLayerId;
         tmp.sortingOrder = 2100;
-        tmp.outlineWidth = 0.22f;
-        tmp.outlineColor = new Color32(10, 20, 35, 255);
 
         Transform t = go.transform;
         t.localScale = Vector3.zero;
